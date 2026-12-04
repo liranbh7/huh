@@ -6,9 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -c \"import sys,json; d=json.load(sys.stdin); f=d.get('tool_input',{}).get('file_path',''); print(f) if f.endswith('.go') else None\" | { read -r f; [ -n \"$f\" ] && command -v gofmt >/dev/null 2>&1 && gofmt -w \"$f\"; } 2>/dev/null || true",
+            "command": "python3 -c \"import sys,json; d=json.load(sys.stdin); f=d.get('tool_input',{}).get('file_path',''); print(f) if f.endswith('.rs') else None\" | { read -r f; [ -n \"$f\" ] && command -v rustfmt >/dev/null 2>&1 && rustfmt --edition 2024 \"$f\"; } 2>/dev/null || true",
             "timeout": 10,
-            "statusMessage": "Formatting Go file..."
+            "statusMessage": "Formatting Rust file..."
           }
         ]
       }

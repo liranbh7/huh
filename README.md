@@ -9,7 +9,7 @@ No flags, no manuals needed — just `huh <thing>` and get a human-readable summ
 
 ## Installation
 
-**Requirements:** Go 1.22+
+**Requirements:** Rust 1.85+ (edition 2024)
 
 ```bash
 git clone https://github.com/liranbh7/huh
@@ -105,13 +105,13 @@ BINARY rsync
 | Process name  | String matching running process names | `pgrep` (falls back to `/proc/*/comm`), `systemctl` |
 | File / device | Path exists on filesystem             | `stat`, `lsblk`, `findmnt`, `smartctl`              |
 | Binary        | Found in `$PATH`                      | `which`, `ldd`, `whatis`                            |
-| IP address    | Parses as IPv4 or IPv6                | `net.LookupAddr`, `/proc/net`, `/proc/net/route`   |
+| IP address    | Parses as IPv4 or IPv6                | `getnameinfo`, `getifaddrs`, `/proc/net/tcp`, `/proc/net/route` |
 
 ## Goals
 
 - Zero flags — input type is auto-detected
 - Fast — results in under 500ms
-- No external dependencies at runtime — single static binary
+- No external dependencies at runtime — a single self-contained binary
 - Human-readable output, not raw dump
 
 ## Linux compatibility
@@ -131,6 +131,6 @@ Missing tools are detected at runtime via `PATH` lookup — the affected field i
 
 ## Tech stack
 
-- **Language**: Go
-- **Build**: single static binary via `go build`
+- **Language**: Rust (standard library only, zero crates)
+- **Build**: single binary via `cargo build --release`
 - **Install**: drop into `/usr/local/bin`

@@ -6,36 +6,49 @@ disable-model-invocation: false
 
 The user wants to add a new resolver named `$ARGUMENTS`.
 
-## 1. Create the resolver package
+huh uses the Strategy pattern: each resolver implements the `Resolver` trait in `src/resolvers/mod.rs`, the classifier picks which strategies to try, and `main` only talks to the trait. Adding a resolver never touches `main.rs`.
 
-Create `src/resolvers/<resolver-name>/resolver.go` with:
-- A `Resolve(input string) (*Result, error)` function
-- A `Result` struct with at minimum a `Summary` string field
-- A comment explaining what input types this resolver handles
+## 1. Create the resolver module
 
-Create `src/resolvers/<resolver-name>/resolver_test.go` with at least one table-driven test covering a happy path and an error case.
+Create `src/resolvers/<resolver_name>.rs` with:
+- A module doc comment (`//!`) explaining what input types this resolver handles
+- A `pub struct Info` with at minimum a `pub summary: String` field
+- A typed `pub fn resolve(input: &str) -> Result<Info, Error>` function
+- The strategy: a unit struct implementing the trait
 
-Note: nested namespaces are fine when the resolver belongs to a logical group (e.g. `src/resolvers/net/port`, `src/resolvers/net/ip`).
+  ```rust
+  use crate::resolvers::{Error, Report, Resolver};
 
-## 2. Wire into the classifier
+  pub struct MyResolver;
 
-Edit `src/classify/classify.go`:
-- Add a new `Type` constant in the `const` block (e.g. `MyType`)
-- Add a `case MyType: return "mytype"` in `Type.String()`
-- Add detection logic in `Classify()` so inputs matching this type return `[]Type{MyType}`
+  impl Resolver for MyResolver {
+      fn name(&self) -> &'static str {
+          "mytype"
+      }
 
-## 3. Wire into the dispatcher (main.go)
+      fn resolve(&self, input: &str) -> Result<Report, Error> {
+          Ok(Box::new(resolve(input)?))
+      }
+  }
+  ```
+- A `#[cfg(test)] mod tests` block with table-driven tests covering a happy path and an error case
 
-Edit `src/main.go`:
-- Add an import for `"github.com/liranbh7/huh/src/resolvers/<resolver-name>"`
-- Add a `case classify.MyType:` branch in the switch that calls `<resolver>.Resolve(input)` and then `print.MyType(r)`
+Register it with `pub mod <resolver_name>;` in `src/resolvers/mod.rs`.
 
-## 4. Add a print function
+Note: nested namespaces are fine when the resolver belongs to a logical group (e.g. `src/resolvers/net/port.rs`, `src/resolvers/net/ip.rs`, registered in `src/resolvers/net/mod.rs`).
 
-Edit `src/print/print.go`:
-- Add an import for the new resolver package
-- Add a `func MyType(r *myresolver.Result)` function that builds a `[]format.Row` and calls `format.Print(title, rows)`
+## 2. Add the report rendering
+
+Edit `src/print.rs`: add `impl Display for myresolver::Info` that builds a `[Row; N]` with `Row::new(label, value)` and calls `format::render(f, &title, &rows)`.
+
+## 3. Wire into the classifier
+
+Edit `src/classify.rs`: import `MyResolver` and add detection logic in `classify()` that returns (or pushes) `&MyResolver` for matching inputs, respecting the existing precedence. Add a test using the `names()` helper.
+
+## 4. Nothing to do in main.rs
+
+`main` dispatches through the `Resolver` trait, so it needs no changes.
 
 ## 5. Verify
 
-Run `make build && make test` to confirm everything compiles and tests pass. Follow Go standard library only — no third-party runtime imports. Use conventional commit style for any commit messages.
+Run `make build && make test && make lint` to confirm everything compiles and tests pass. Use the Rust standard library only — `[dependencies]` in `Cargo.toml` must stay empty. Any libc call `std` lacks goes in `src/sys.rs`. Use conventional commit style for any commit messages.
