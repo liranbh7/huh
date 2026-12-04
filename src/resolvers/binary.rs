@@ -4,11 +4,9 @@
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 
-use crate::exec;
-use crate::procfs;
 use crate::resolvers::{Error, Report, Resolver};
-
-use super::device::perm_string;
+use crate::sys::exec;
+use crate::sys::users;
 
 /// Information about an executable found in $PATH.
 #[allow(dead_code, reason = "resolver API; not every field is printed")]
@@ -18,7 +16,8 @@ pub struct Info {
     pub name: String,
     pub path: String,
     pub size: u64,
-    pub mode: String,
+    /// Mode bits from `stat` (type and permissions).
+    pub mode: u32,
     pub owner: String,
     pub group: String,
     /// One-line summary from whatis.
@@ -58,9 +57,9 @@ pub fn resolve(input: &str) -> Result<Info, Error> {
         summary,
         name: input.to_string(),
         size: meta.len(),
-        mode: perm_string(meta.mode()),
-        owner: procfs::lookup_id_file("/etc/passwd", &meta.uid().to_string()),
-        group: procfs::lookup_id_file("/etc/group", &meta.gid().to_string()),
+        mode: meta.mode(),
+        owner: users::user_name(meta.uid()),
+        group: users::group_name(meta.gid()),
         description,
         linked_libs: run_ldd(&path),
         path,
@@ -119,7 +118,7 @@ mod tests {
         assert_eq!(r.name, "ls");
         assert!(!r.path.is_empty());
         assert!(r.size > 0);
-        assert_eq!(r.mode.len(), 10);
+        assert_ne!(r.mode & 0o111, 0, "ls should be executable");
         assert!(!r.summary.is_empty());
     }
 

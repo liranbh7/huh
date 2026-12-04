@@ -6,10 +6,7 @@
 //! it never names a concrete resolver.
 
 mod classify;
-mod exec;
-mod format;
-mod print;
-mod procfs;
+mod output;
 mod resolvers;
 mod sys;
 

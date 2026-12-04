@@ -5,10 +5,10 @@ use std::fmt::Write;
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use super::socket_rows;
-use crate::procfs;
 use crate::resolvers::{Error, Report, Resolver};
-use crate::sys;
+use crate::sys::libc;
+use crate::sys::procfs;
+use crate::sys::sockets::socket_rows;
 
 /// Information about an IP address.
 #[allow(dead_code, reason = "resolver API; not every field is printed")]
@@ -69,7 +69,7 @@ pub fn resolve(input: &str) -> Result<Info, Error> {
     let ip = parse_ip(input).ok_or_else(|| format!("ip: invalid address {input:?}"))?;
 
     let kind = classify(ip);
-    let hostname = sys::reverse_lookup(ip).unwrap_or_default();
+    let hostname = libc::reverse_lookup(ip).unwrap_or_default();
     let interface = local_interface(ip);
     let (listeners, routes) = if interface.is_empty() {
         // Routes are only meaningful for addresses not assigned locally.
@@ -134,7 +134,7 @@ fn is_private(ip: IpAddr) -> bool {
 
 /// Returns the name of the local interface that has `ip` assigned, or "".
 fn local_interface(ip: IpAddr) -> String {
-    sys::interface_addrs()
+    libc::interface_addrs()
         .into_iter()
         .find(|(_, addr)| addr.to_canonical() == ip)
         .map(|(name, _)| name)

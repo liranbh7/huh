@@ -4,11 +4,10 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
 
-use crate::exec;
-use crate::procfs::{self, Status};
 use crate::resolvers::{Error, Report, Resolver};
-
-use super::net::socket_rows;
+use crate::sys::exec;
+use crate::sys::procfs::{self, Status};
+use crate::sys::sockets::socket_rows;
 
 /// One running process with the given comm name.
 #[allow(dead_code, reason = "resolver API; not every field is printed")]

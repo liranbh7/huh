@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use std::fs::{self, FileType};
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 
-use crate::exec;
-use crate::procfs;
 use crate::resolvers::{Error, Report, Resolver};
+use crate::sys::exec;
+use crate::sys::users;
 
 /// Information about a filesystem path.
 #[derive(Debug, Default)]
@@ -20,8 +20,8 @@ pub struct Info {
     pub file_type: &'static str,
     /// Bytes; non-zero only for regular files.
     pub size: u64,
-    /// Permission bits, e.g. "-rw-r--r--".
-    pub mode: String,
+    /// Mode bits from `stat` (type and permissions).
+    pub mode: u32,
     pub owner: String,
     pub group: String,
     /// Last modification, as Unix seconds.
@@ -63,11 +63,11 @@ pub fn resolve(input: &str) -> Result<Info, Error> {
     let mut r = Info {
         path: input.to_string(),
         file_type: file_type_name(ft),
-        mode: perm_string(meta.mode()),
+        mode: meta.mode(),
         modified: Some(meta.mtime()),
         size: if ft.is_file() { meta.len() } else { 0 },
-        owner: procfs::lookup_id_file("/etc/passwd", &meta.uid().to_string()),
-        group: procfs::lookup_id_file("/etc/group", &meta.gid().to_string()),
+        owner: users::user_name(meta.uid()),
+        group: users::group_name(meta.gid()),
         ..Default::default()
     };
 
@@ -106,20 +106,6 @@ fn file_type_name(ft: FileType) -> &'static str {
     } else {
         "unknown"
     }
-}
-
-/// Renders the permission bits of `mode` like `ls -l` without the file type,
-/// e.g. "-rwxr-xr-x".
-pub fn perm_string(mode: u32) -> String {
-    let mut s = String::with_capacity(10);
-    s.push('-');
-    for shift in [6, 3, 0] {
-        let bits = mode >> shift;
-        s.push(if bits & 0o4 != 0 { 'r' } else { '-' });
-        s.push(if bits & 0o2 != 0 { 'w' } else { '-' });
-        s.push(if bits & 0o1 != 0 { 'x' } else { '-' });
-    }
-    s
 }
 
 /// Returns the human-readable size, model name and a mount summary
@@ -259,7 +245,7 @@ mod tests {
         assert_eq!(r.path, path);
         assert_eq!(r.size, 0);
         assert!(!r.summary.is_empty());
-        assert_eq!(r.mode.len(), 10);
+        assert_ne!(r.mode & 0o777, 0);
     }
 
     #[test]
@@ -289,15 +275,7 @@ mod tests {
     fn char_device() {
         let r = resolve("/dev/null").unwrap();
         assert_eq!(r.file_type, "char device");
-        assert_eq!(r.mode, "-rw-rw-rw-");
-    }
-
-    #[test]
-    fn perm_strings() {
-        assert_eq!(perm_string(0o100755), "-rwxr-xr-x");
-        assert_eq!(perm_string(0o644), "-rw-r--r--");
-        assert_eq!(perm_string(0o4750), "-rwxr-x---");
-        assert_eq!(perm_string(0), "----------");
+        assert_eq!(r.mode & 0o777, 0o666);
     }
 
     #[test]

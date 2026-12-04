@@ -13,7 +13,7 @@ make lint    # cargo fmt --check + cargo clippy -D warnings (falls back to cargo
 ## Key Constraints
 
 - **No third-party runtime dependencies** — `[dependencies]` in `Cargo.toml` stays empty. Use only the Rust standard library and system interfaces (`/proc`, `lsblk`, `ss`, `ldd`, etc.). Dev-only deps (`[dev-dependencies]`) are fine.
-- The few libc calls `std` lacks (`getnameinfo`, `getifaddrs`, `localtime_r`) are declared by hand in `src/sys.rs`. Keep all `unsafe` code in that module, each block with a `// SAFETY:` comment.
+- The few libc calls `std` lacks (`getnameinfo`, `getifaddrs`, `localtime_r`) are declared by hand in `src/sys/libc.rs`. Keep all `unsafe` code in that module, each block with a `// SAFETY:` comment.
 - Results must appear in under 500ms on normal hardware.
 - Zero flags — input type is auto-detected by the classifier; no subcommands.
 
@@ -23,7 +23,7 @@ Strategy pattern: input → classifier (`src/classify.rs`) picks `Resolver` stra
 
 - `src/resolvers/mod.rs` defines the `Resolver` trait (`name()`, `resolve(input) -> Result<Report, Error>`). `main` only knows `classify` and this trait — never a concrete resolver.
 - Each resolver module has a typed `resolve(input) -> Result<Info, Error>` (used by tests) and a unit struct (e.g. `PortResolver`) implementing `Resolver`.
-- `src/print.rs` holds `impl Display for <module>::Info`, rendering via `format::render`.
+- `src/output/print.rs` holds `impl Display for <module>::Info`, rendering via `output::format::render`.
 
 Resolver modules (`src/resolvers/`):
 - **net::port** — numeric 1–65535, reads `/proc/net/{tcp,udp}[6]`, resolves owning process
@@ -33,7 +33,21 @@ Resolver modules (`src/resolvers/`):
 - **binary** — name found in `$PATH` (`ldd`, `whatis`)
 - **net::ip** — IPv4/IPv6 (reverse DNS, interfaces, `/proc/net/tcp`, `/proc/net/route`)
 
-Shared helpers: `src/procfs.rs` (/proc and /etc parsing), `src/exec.rs` (`$PATH` lookup, running external tools). Tests live in `#[cfg(test)] mod tests` inside each module.
+Source layout:
+
+```
+src/
+  main.rs          entry point: args, dispatch through the Resolver trait
+  classify.rs      input → Resolver strategies to try
+  resolvers/       one module per input type (net/ groups port and ip)
+  output/          format.rs (table renderer, units, permissions), print.rs (Display impls)
+  sys/             OS helpers shared by resolvers:
+                   procfs.rs (/proc/<pid>), sockets.rs (/proc/net tables),
+                   users.rs (/etc/passwd, /etc/group), exec.rs ($PATH, external tools),
+                   libc.rs (FFI; the only unsafe code)
+```
+
+Resolvers hold raw data (e.g. `mode: u32`); turning it into display text belongs in `output/`. Helpers used by more than one resolver go in `sys/`, not inside a resolver. Tests live in `#[cfg(test)] mod tests` inside each module.
 
 ## Commit Style
 

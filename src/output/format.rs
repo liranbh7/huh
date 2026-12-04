@@ -79,9 +79,31 @@ pub fn memory(kb: i64) -> String {
     }
 }
 
+/// Renders the permission bits of `mode` like `ls -l` without the file type,
+/// e.g. "-rwxr-xr-x".
+pub fn permissions(mode: u32) -> String {
+    let mut s = String::with_capacity(10);
+    s.push('-');
+    for shift in [6, 3, 0] {
+        let bits = mode >> shift;
+        s.push(if bits & 0o4 != 0 { 'r' } else { '-' });
+        s.push(if bits & 0o2 != 0 { 'w' } else { '-' });
+        s.push(if bits & 0o1 != 0 { 'x' } else { '-' });
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn permissions_cases() {
+        assert_eq!(permissions(0o100755), "-rwxr-xr-x");
+        assert_eq!(permissions(0o644), "-rw-r--r--");
+        assert_eq!(permissions(0o4750), "-rwxr-x---");
+        assert_eq!(permissions(0), "----------");
+    }
 
     #[test]
     fn render_aligns_and_skips_empty() {

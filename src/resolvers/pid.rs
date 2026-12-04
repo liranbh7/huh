@@ -4,8 +4,8 @@
 use std::fs;
 use std::time::Duration;
 
-use crate::procfs::{self, StatTimes, Status};
 use crate::resolvers::{Error, Report, Resolver};
+use crate::sys::procfs::{self, StatTimes, Status};
 
 /// Information about a running process identified by PID.
 #[allow(dead_code, reason = "resolver API; not every field is printed")]

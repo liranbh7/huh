@@ -39,7 +39,7 @@ Note: nested namespaces are fine when the resolver belongs to a logical group (e
 
 ## 2. Add the report rendering
 
-Edit `src/print.rs`: add `impl Display for myresolver::Info` that builds a `[Row; N]` with `Row::new(label, value)` and calls `format::render(f, &title, &rows)`.
+Edit `src/output/print.rs`: add `impl Display for myresolver::Info` that builds a `[Row; N]` with `Row::new(label, value)` and calls `format::render(f, &title, &rows)`.
 
 ## 3. Wire into the classifier
 
@@ -51,4 +51,4 @@ Edit `src/classify.rs`: import `MyResolver` and add detection logic in `classify
 
 ## 5. Verify
 
-Run `make build && make test && make lint` to confirm everything compiles and tests pass. Use the Rust standard library only — `[dependencies]` in `Cargo.toml` must stay empty. Any libc call `std` lacks goes in `src/sys.rs`. Use conventional commit style for any commit messages.
+Run `make build && make test && make lint` to confirm everything compiles and tests pass. Use the Rust standard library only — `[dependencies]` in `Cargo.toml` must stay empty. Shared OS helpers go in `src/sys/` (any libc call `std` lacks goes in `src/sys/libc.rs`); display formatting goes in `src/output/format.rs`. Use conventional commit style for any commit messages.

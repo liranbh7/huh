@@ -5,9 +5,9 @@
 use std::fs;
 use std::time::Duration;
 
-use super::socket_rows;
-use crate::procfs::{self, StatTimes, Status};
 use crate::resolvers::{Error, Report, Resolver};
+use crate::sys::procfs::{self, StatTimes, Status};
+use crate::sys::sockets::socket_rows;
 
 /// Information about the process bound to a TCP or UDP port.
 #[allow(dead_code, reason = "resolver API; not every field is printed")]

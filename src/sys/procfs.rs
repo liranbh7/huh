@@ -1,4 +1,4 @@
-//! Shared helpers for reading Linux /proc and /etc files.
+//! Helpers for reading per-process files under /proc.
 //!
 //! Functions return empty/zero/`None` values on read errors rather than
 //! propagating them: a missing field is skipped in the output, not fatal.
@@ -6,6 +6,8 @@
 use std::collections::HashMap;
 use std::fs;
 use std::time::Duration;
+
+use super::users;
 
 /// USER_HZ, standard on Linux.
 const CLK_TCK: f64 = 100.0;
@@ -16,19 +18,6 @@ pub fn pids() -> impl Iterator<Item = u32> {
         .into_iter()
         .flatten()
         .filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok())
-}
-
-/// Finds a numeric ID in field 2 of a colon-separated file (e.g. /etc/passwd
-/// or /etc/group) and returns the name in field 0. Falls back to returning
-/// `id` unchanged when the file cannot be read or the ID is absent.
-pub fn lookup_id_file(path: &str, id: &str) -> String {
-    let Ok(data) = fs::read_to_string(path) else {
-        return id.to_string();
-    };
-    data.lines()
-        .map(|line| line.splitn(4, ':').collect::<Vec<_>>())
-        .find(|parts| parts.len() >= 3 && parts[2] == id)
-        .map_or_else(|| id.to_string(), |parts| parts[0].to_string())
 }
 
 /// Returns the process name from /proc/<pid>/comm, or "unknown".
@@ -66,8 +55,8 @@ impl Status {
 
     /// The username owning the process (real UID).
     pub fn user(&self) -> String {
-        match self.fields("Uid").first() {
-            Some(uid) => lookup_id_file("/etc/passwd", uid),
+        match self.fields("Uid").first().and_then(|uid| uid.parse().ok()) {
+            Some(uid) => users::user_name(uid),
             None => String::new(),
         }
     }
@@ -244,16 +233,6 @@ mod tests {
         assert_eq!(s.state(), "");
         assert_eq!(s.vm_rss(), 0);
         assert_eq!(s.user(), "");
-    }
-
-    #[test]
-    fn lookup_id_file_fallback() {
-        assert_eq!(lookup_id_file("/etc/passwd", "0"), "root");
-        assert_eq!(lookup_id_file("/nonexistent", "42"), "42");
-        assert_eq!(
-            lookup_id_file("/etc/passwd", "4294967294123"),
-            "4294967294123"
-        );
     }
 
     #[test]

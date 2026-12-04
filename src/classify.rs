@@ -3,8 +3,6 @@
 
 use std::net::IpAddr;
 
-use crate::exec;
-use crate::procfs;
 use crate::resolvers::Resolver;
 use crate::resolvers::binary::BinaryResolver;
 use crate::resolvers::device::DeviceResolver;
@@ -12,6 +10,7 @@ use crate::resolvers::net::ip::IpResolver;
 use crate::resolvers::net::port::PortResolver;
 use crate::resolvers::pid::PidResolver;
 use crate::resolvers::processname::ProcessNameResolver;
+use crate::sys::{exec, procfs};
 
 /// A resolver strategy chosen by the classifier.
 pub type Strategy = &'static dyn Resolver;

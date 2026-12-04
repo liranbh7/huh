@@ -3,10 +3,10 @@
 use std::fmt::{self, Display, Formatter};
 use std::time::Duration;
 
-use crate::format::{self, Row};
+use super::format::{self, Row};
 use crate::resolvers::net::{ip, port};
 use crate::resolvers::{binary, device, pid, processname};
-use crate::sys;
+use crate::sys::libc;
 
 impl Display for pid::Info {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -68,7 +68,7 @@ impl Display for device::Info {
         let rows = [
             Row::new("Type", type_label),
             Row::new("Size", size),
-            Row::new("Mode", &self.mode),
+            Row::new("Mode", format::permissions(self.mode)),
             Row::new("Owner", fmt_owner(&self.owner, &self.group)),
             Row::new("Modified", fmt_modified(self.modified)),
             Row::new("Target", &self.symlink),
@@ -88,7 +88,7 @@ impl Display for binary::Info {
             Row::new("Path", &self.path),
             Row::new("Description", &self.description),
             Row::new("Size", format::bytes(self.size)),
-            Row::new("Mode", &self.mode),
+            Row::new("Mode", format::permissions(self.mode)),
             Row::new("Owner", fmt_owner(&self.owner, &self.group)),
             Row::new("Libs", fmt_libs(self.linked_libs.as_deref())),
         ];
@@ -180,7 +180,7 @@ fn fmt_owner(owner: &str, group: &str) -> String {
 }
 
 fn fmt_modified(secs: Option<i64>) -> String {
-    secs.and_then(sys::format_local_time).unwrap_or_default()
+    secs.and_then(libc::format_local_time).unwrap_or_default()
 }
 
 fn fmt_started(d: Duration) -> String {
