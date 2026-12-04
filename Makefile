@@ -1,4 +1,4 @@
-.PHONY: all build test lint clean
+.PHONY: all build test lint clean rebuild
 
 all:
 	$(MAKE) build
@@ -9,6 +9,10 @@ build:
 	cargo build --release
 	mkdir -p bin
 	cp target/release/huh bin/huh
+
+rebuild:
+	$(MAKE) clean
+	$(MAKE) build
 
 test:
 	cargo test

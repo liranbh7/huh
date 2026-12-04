@@ -2,15 +2,20 @@
 //!
 //! Each module exposes a typed `resolve(input) -> Result<Info, Error>` for
 //! direct use and tests, plus a unit struct implementing [`Resolver`] so
-//! callers can treat every resolver uniformly.
+//! callers can treat every resolver uniformly. [`for_input`] is the factory
+//! that picks which resolvers to try for a given input.
 
 use std::fmt::Display;
+
+mod factory;
 
 pub mod binary;
 pub mod device;
 pub mod net;
 pub mod pid;
 pub mod processname;
+
+pub use factory::for_input;
 
 /// A resolver failure. The message is for diagnostics; huh only reports which
 /// input types yielded no results.

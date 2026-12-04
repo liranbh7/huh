@@ -1,11 +1,11 @@
 //! huh — tells you what any given thing actually is.
 //!
-//! Input → classifier → resolver strategies → output formatter.
+//! Input → resolver factory → resolver strategies → output formatter.
 //!
-//! `main` only knows the classifier and the [`resolvers::Resolver`] trait;
+//! `main` only knows the factory ([`resolvers::for_input`]) and the
+//! [`resolvers::Resolver`] trait;
 //! it never names a concrete resolver.
 
-mod classify;
 mod output;
 mod resolvers;
 mod sys;
@@ -44,7 +44,7 @@ fn main() -> ExitCode {
     }
 
     let input = &args[1];
-    let strategies = classify::classify(input);
+    let strategies = resolvers::for_input(input);
     if strategies.is_empty() {
         print_error(&format!("don't know what {input:?} is"));
         return ExitCode::SUCCESS;

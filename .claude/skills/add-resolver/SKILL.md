@@ -6,7 +6,7 @@ disable-model-invocation: false
 
 The user wants to add a new resolver named `$ARGUMENTS`.
 
-huh uses the Strategy pattern: each resolver implements the `Resolver` trait in `src/resolvers/mod.rs`, the classifier picks which strategies to try, and `main` only talks to the trait. Adding a resolver never touches `main.rs`.
+huh uses the Strategy pattern: each resolver implements the `Resolver` trait in `src/resolvers/mod.rs`, the factory (`resolvers::for_input` in `src/resolvers/factory.rs`) picks which strategies to try, and `main` only talks to the trait. Adding a resolver never touches `main.rs`.
 
 ## 1. Create the resolver module
 
@@ -41,9 +41,9 @@ Note: nested namespaces are fine when the resolver belongs to a logical group (e
 
 Edit `src/output/print.rs`: add `impl Display for myresolver::Info` that builds a `[Row; N]` with `Row::new(label, value)` and calls `format::render(f, &title, &rows)`.
 
-## 3. Wire into the classifier
+## 3. Wire into the factory
 
-Edit `src/classify.rs`: import `MyResolver` and add detection logic in `classify()` that returns (or pushes) `&MyResolver` for matching inputs, respecting the existing precedence. Add a test using the `names()` helper.
+Edit `src/resolvers/factory.rs`: import `MyResolver` and add detection logic in `for_input()` that returns (or pushes) `&MyResolver` for matching inputs, respecting the existing precedence. Add a test using the `names()` helper.
 
 ## 4. Nothing to do in main.rs
 

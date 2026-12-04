@@ -1,18 +1,22 @@
-//! Determines what kind of input was given to huh and picks the resolver
+//! The resolver factory: inspects the input and returns the [`Resolver`]
 //! strategies to try, in order.
+//!
+//! Resolvers are stateless unit structs, so the factory hands out `'static`
+//! references instead of constructing new objects. If a resolver ever needs
+//! configuration, this is the one place that would start building them.
 
 use std::net::IpAddr;
 
-use crate::resolvers::Resolver;
-use crate::resolvers::binary::BinaryResolver;
-use crate::resolvers::device::DeviceResolver;
-use crate::resolvers::net::ip::IpResolver;
-use crate::resolvers::net::port::PortResolver;
-use crate::resolvers::pid::PidResolver;
-use crate::resolvers::processname::ProcessNameResolver;
+use super::Resolver;
+use super::binary::BinaryResolver;
+use super::device::DeviceResolver;
+use super::net::ip::IpResolver;
+use super::net::port::PortResolver;
+use super::pid::PidResolver;
+use super::processname::ProcessNameResolver;
 use crate::sys::{exec, procfs};
 
-/// A resolver strategy chosen by the classifier.
+/// A resolver strategy handed out by the factory.
 pub type Strategy = &'static dyn Resolver;
 
 pub const MIN_PORT: i64 = 1;
@@ -24,7 +28,7 @@ pub const MAX_PID: i64 = 1 << 22;
 /// Returns the resolvers that could match `input`, in the order to try them.
 /// Numeric inputs may match both port and PID. An empty result means the
 /// input is not recognised.
-pub fn classify(input: &str) -> Vec<Strategy> {
+pub fn for_input(input: &str) -> Vec<Strategy> {
     if let Ok(n) = input.parse::<i64>() {
         let mut found: Vec<Strategy> = Vec::new();
         if (MIN_PORT..=MAX_PORT).contains(&n) {
@@ -74,54 +78,54 @@ mod tests {
 
     /// The names of the strategies chosen for `input`.
     fn names(input: &str) -> Vec<&'static str> {
-        classify(input).iter().map(|r| r.name()).collect()
+        for_input(input).iter().map(|r| r.name()).collect()
     }
 
     #[test]
-    fn classify_path() {
+    fn for_input_path() {
         for input in ["/etc/hosts", "./foo", "../bar"] {
             assert_eq!(names(input), ["path"], "input {input:?}");
         }
     }
 
     #[test]
-    fn classify_ip() {
+    fn for_input_ip() {
         for input in ["127.0.0.1", "::1", "fe80::1", "8.8.8.8"] {
             assert_eq!(names(input), ["ip"], "input {input:?}");
         }
     }
 
     #[test]
-    fn classify_binary() {
+    fn for_input_binary() {
         // "sh" exists on any POSIX system.
         assert!(names("sh").contains(&"binary"));
     }
 
     #[test]
-    fn classify_unknown() {
-        assert!(classify("thisprobablydoesnotexist_xyzzy").is_empty());
+    fn for_input_unknown() {
+        assert!(for_input("thisprobablydoesnotexist_xyzzy").is_empty());
     }
 
     #[test]
-    fn classify_numeric_pid() {
+    fn for_input_numeric_pid() {
         assert!(names("1").contains(&"pid"));
     }
 
     #[test]
-    fn classify_numeric_port_and_pid() {
+    fn for_input_numeric_port_and_pid() {
         // 65000 is in both the port range and the PID range.
         assert_eq!(names("65000"), ["port", "pid"]);
     }
 
     #[test]
-    fn classify_numeric_out_of_port_range() {
+    fn for_input_numeric_out_of_port_range() {
         // 99999 exceeds MAX_PORT but is within MAX_PID.
         assert_eq!(names("99999"), ["pid"]);
     }
 
     #[test]
-    fn classify_zero() {
-        assert!(classify("0").is_empty());
+    fn for_input_zero() {
+        assert!(for_input("0").is_empty());
     }
 
     #[test]
